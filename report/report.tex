@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{Landing navigation through engine dust}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+In the last \SI{35}{m} of a lunar landing the engine raises dust that hides the ground and moves across the image. A feature tracker follows it and reports a wrong velocity. I simulated 30 descents with three densities of dust, trained a network to tell ground from dust, and fused the camera with an inertial unit and an altimeter. Taking the median of all tracks leads to velocity errors of 1.5 to \SI{2.0}{m/s} at touchdown, far worse than switching the camera off (\SI{0.26}{m/s}). The network separates ground from dust very well, with an area under the curve of 0.99. In the end this hardly mattered: a simple rule that uses an image only if 80 tracks agree reaches \SI{0.18}{m/s} on average, and the network \SI{0.17}{m/s}. A radar velocimeter brings the error below \SI{0.05}{m/s}, and next to it the camera adds nothing to the velocity.
+\end{abstract}
+
+\section{Problem}
+Landers estimate their velocity from the motion of features on the ground~\cite{mourikis2009,johnson2022}. During the Apollo landings the exhaust blew soil away at high speed, and the dust hid the surface from the crews~\cite{metzger2011,immer2011}. For a tracking algorithm this is worse than a black image. Dust streaks have contrast, they move, and they all move outwards from the engine.
+
+The open challenge asks for a fusion that keeps working in dust. My question is how much a learned judgement of each feature improves on simple rules.
+
+\section{Simulation}
+\paragraph{Flight.} The lander starts \SI{60}{m} up with 2 to \SI{4}{m/s} of horizontal speed and touches down after about \SI{30}{s}. It flies over procedural terrain with craters and rocks, rendered with Hapke's reflectance~\cite{hapke2012}.
+
+\paragraph{Dust.} Dust appears below \SI{35}{m} and thickens as the lander comes down. Each pixel is a mixture of ground and dust, weighted by the transmission of the veil. The veil carries bright and dark streaks that run outwards from the point under the engine. Its optical depth just above the ground is about 1, 2 or 3.5, and more near the centre. The shape of the veil is my own model, made to look like landing films, and it is not computed from gas dynamics.
+
+\paragraph{Sensors.} The camera takes 5 images per second with $240\times240$ pixels and sits \SI{1.6}{m} from the engine axis. The accelerometer has a bias of \SI{0.010}{m/s^2} and runs at \SI{100}{Hz}. The laser altimeter~\cite{amzajerdian2011} loses returns in thick dust and sometimes reports the dust instead of the ground. A radar velocimeter with \SI{0.15}{m/s} of noise is available in some of the tests and is not affected by dust.
+
+\section{Fusion}
+An extended Kalman filter estimates position, velocity and accelerometer bias. Shi--Tomasi features~\cite{shi1994} are tracked from one image to the next, checked by tracking them back, and converted to a horizontal displacement with the attitude and altitude. I compare these ways of using them:
+\begin{itemize}\setlength\itemsep{1pt}
+\item no camera once the dust starts;
+\item the median displacement of all tracks;
+\item the largest group of tracks that agree on one displacement (consensus), used only if the group is large enough and the filter does not find the result implausible;
+\item the same consensus among tracks that a network trusts, weighted with its output.
+\end{itemize}
+
+The network sees two patches of $17\times17$ pixels around the feature, before and after, and its position, motion, contrast, altitude and tracking error. It learned from 351\,206 tracks of 16 other flights whether a track followed the ground to within 1.5 pixels.
+
+How many tracks have to agree is a parameter of both consensus methods. It was chosen for each of them on 12 validation flights.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{dust}
+\caption{One descent in light and heavy dust. Circles are tracks that the network accepts, crosses those that it rejects.}\label{fig:dust}\end{figure}
+
+\section{Results}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{results}
+\caption{(a) Share of tracks that follow the ground, all densities together. (b) Velocity error against the number of tracks that have to agree. (c) RMS error of the horizontal velocity at touchdown. The thin line marks \SI{0.3}{m/s}.}\label{fig:res}\end{figure}
+
+\paragraph{What the tracker follows.} At \SI{20}{m} about half of the tracks follow dust, and below \SI{10}{m} more than nine out of ten do (Fig.~\ref{fig:res}a). The forward--backward check, a common test for bad tracks, separates the two with an area under the curve of 0.88. The network reaches 0.99. Even so, its selection contains 25\,\% of dust at \SI{12}{m} and 44\,\% at \SI{3.5}{m}, because so few true tracks are left.
+
+\paragraph{Using all tracks is dangerous.} The median of all tracks gives errors of 1.5 to \SI{2.0}{m/s}. The lander believes that it moves with the dust.
+
+\paragraph{When to stop trusting the camera.} Fig.~\ref{fig:res}b holds the main result. If only a few tracks have to agree, the network does no better than plain consensus, since a handful of streaks can agree by chance and the filter takes them for ground. With 60 to 80 tracks both methods reach their best value and lie within \SI{0.01}{m/s} of each other. On the test flights the plain consensus has an RMS error of \SI{0.176}{m/s} over all densities and the network \SI{0.171}{m/s}. The difference is real, with a 95\,\% interval of 0.003 to \SI{0.007}{m/s}, and too small to matter.
+
+At these settings the camera is last used at \SI{19}{m} in light dust and at \SI{27}{m} in heavy dust, on average. Below that the filter lives on the accelerometer. The gain over switching the camera off at \SI{35}{m} comes from those extra seconds of good images.
+
+\begin{table}[t]\centering\small\caption{RMS error of the horizontal velocity at touchdown, and share of descents above \SI{0.3}{m/s} in brackets. 30 descents per density.}\label{tab:d}
+\begin{tabular}{lccc}\toprule
+& light & medium & heavy\\\midrule
+camera off in dust & 0.26 (27\,\%) & 0.26 (27\,\%) & 0.26 (27\,\%)\\
+median of all tracks & 1.53 (97\,\%) & 1.97 (100\,\%) & 2.01 (100\,\%)\\
+consensus & 0.14 (7\,\%) & 0.18 (10\,\%) & 0.21 (13\,\%)\\
+network + consensus & 0.13 (7\,\%) & 0.17 (10\,\%) & 0.20 (13\,\%)\\
+radar, no camera & 0.04 (0\,\%) & 0.05 (0\,\%) & 0.04 (0\,\%)\\
+network + consensus + radar & 0.04 (0\,\%) & 0.05 (0\,\%) & 0.04 (0\,\%)\\\bottomrule
+\end{tabular}\end{table}
+
+\paragraph{Radar.} With a radar velocimeter no descent exceeds \SI{0.3}{m/s} (Table~\ref{tab:d}). The camera then changes neither the velocity nor, by much, the drift in position. For a lander that can carry a radar, dust is solved by the radar. The camera rules matter for small landers without one, and as a fallback.
+
+\section{What I would do next}
+The filter treats the images one by one. Tracks over several images should help more than a better judgement of single tracks, since dust streaks live for a short time and rocks do not. Rocks and crater rims also stay visible longer than the fine texture (Fig.~\ref{fig:dust}).
+
+\section{Limits}
+The dust is a model of its appearance, and real dust may look different enough to mislead a trained network. The counting rule has only one number to get wrong. Terrain, camera and dust come from the same code for training and testing. The filter treats the ground under the camera as flat, so a site with large craters would add an error that is small here.
+
+The code and all results are at \url{https://github.com/petermetry/lander-dust-navigation}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
