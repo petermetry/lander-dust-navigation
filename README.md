@@ -2,7 +2,9 @@
 
 In the last 35 m of a lunar landing the engine raises dust that hides the ground and moves across the image. A feature tracker follows the dust and reports a wrong velocity. This project simulates such descents and compares ways to fuse the camera with an inertial unit, an altimeter and a radar.
 
-![One descent in light and heavy dust](figures/dust.png)
+![One descent in light and heavy dust](figures/descent.gif)
+
+Circles are tracks that follow the ground, crosses follow the dust.
 
 ## Results
 
@@ -22,6 +24,14 @@ RMS error of the horizontal velocity at touchdown, 30 simulated descents per dus
 - The network separates ground from dust with an AUC of 0.99, against 0.88 for the forward-backward check. It still improves the landing by less than 0.01 m/s over a rule that counts agreeing tracks. Knowing when to stop using the camera is what counts.
 - A radar velocimeter solves the problem for landers that can carry one.
 
+## How it works
+
+Every track votes for a horizontal velocity. Tracks on the ground agree, tracks on dust point outwards and scatter. At 13 m only 3 tracks agree, and the camera has to be ignored:
+
+![Votes for a velocity](figures/votes.png)
+
+![Tracks at three altitudes](figures/dust.png)
+
 Details in [`report/report.pdf`](report/report.pdf).
 
 ## Run it
@@ -31,6 +41,8 @@ pip install -r requirements.txt      # a C compiler is needed for the renderer
 cd src
 python run.py       # renders 58 flights (3 GB of cache in /tmp/dust), about 45 min on two cores
 python figures.py
+python explain.py   # votes.png; needs the cache of run.py
+python animate.py   # descent.gif; needs the cache and ffmpeg
 ```
 
 `results/reliability.pt` holds the trained network. Delete it to train again.

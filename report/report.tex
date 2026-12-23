@@ -45,6 +45,11 @@ An extended Kalman filter estimates position, velocity and accelerometer bias. S
 \item the same consensus among tracks that a network trusts, weighted with its output.
 \end{itemize}
 
+Fig.~\ref{fig:votes} shows what the consensus works with. Each track, together with the altitude, votes for one horizontal velocity. At \SI{28}{m} 171 of 179 tracks are on the ground and their votes form one point. At \SI{21}{m} a quarter of the tracks follow dust, but dust moves outwards in all directions, so its votes scatter and the largest group is still right. At \SI{13}{m} two of 59 tracks are on the ground, and the largest group has three members.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{votes}
+\caption{Medium dust. Top: image with the motion of the tracks. Bottom: the horizontal velocity that each track votes for.}\label{fig:votes}\end{figure}
+
 The network sees two patches of $17\times17$ pixels around the feature, before and after, and its position, motion, contrast, altitude and tracking error. It learned from 351\,206 tracks of 16 other flights whether a track followed the ground to within 1.5 pixels.
 
 How many tracks have to agree is a parameter of both consensus methods. It was chosen for each of them on 12 validation flights.
