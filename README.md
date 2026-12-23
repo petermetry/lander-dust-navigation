@@ -57,5 +57,3 @@ python animate.py   # descent.gif; needs the cache and ffmpeg
 ## Limits
 
 The dust veil imitates how landing films look and is not computed from gas dynamics. Training and test flights come from the same simulator.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
